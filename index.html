@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Baby Handwriting: A–Z & a–z Tracing</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --bg: #f7fbff;
+        --card: #ffffff;
+        --ink: #1f6feb;
+        --mask: #94a3b8; /* Letter guide color */
+        --ok: #16a34a;
+        --warn: #dc2626;
+        --muted: #64748b;
+        --accent: #f59e0b; /* Guide line color */
+        --primary: #0ea5e9;
+        --radius: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          "Noto Sans",
+          "Liberation Sans",
+          Arial,
+          "Apple Color Emoji",
+          "Segoe UI Emoji",
+          "Segoe UI Symbol";
+        background: linear-gradient(180deg, #f0f7ff, #fdfcff);
+        color: #0f172a;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .app {
+        width: min(980px, 100%);
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow:
+          0 10px 30px rgba(2, 8, 23, 0.08),
+          0 3px 10px rgba(2, 8, 23, 0.06);
+        overflow: hidden;
+      }
+      .header {
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: linear-gradient(90deg, #e0f2fe, #fef9c3);
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .title span.emoji {
+        font-size: 1.3rem;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .btn {
+        padding: 10px 14px;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        font-weight: 600;
+        color: #0f172a;
+        cursor: pointer;
+        transition: 0.15s ease;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(2, 8, 23, 0.06);
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: #fff;
+        border-color: transparent;
+      }
+      .btn.success {
+        background: var(--ok);
+        color: #fff;
+        border-color: transparent;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+      .mode-toggle {
+        display: inline-flex;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .mode-toggle button {
+        padding: 8px 12px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-weight: 700;
+        color: #334155;
+      }
+      .mode-toggle button.active {
+        background: #e2e8f0;
+      }
+      .board {
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        gap: 14px;
+      }
+      @media (max-width: 900px) {
+        .board {
+          grid-template-columns: 1fr;
+        }
+      }
+      .canvas-wrap {
+        background: #f8fafc;
+        border: 2px dashed #e2e8f0;
+        border-radius: 18px;
+        position: relative;
+        min-height: 380px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      /* Ensure canvases stack perfectly */
+      canvas {
+        touch-action: none;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #drawCanvas,
+      #maskCanvas,
+      #workCanvas,
+      #guideCanvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #maskCanvas {
+        display: none;
+      } /* stays hidden; only used for computation */
+      #workCanvas {
+        display: none;
+      } /* offscreen work */
+      /* guideCanvas is visible only during guide animation */
+      .panel {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .progress {
+        font-weight: 700;
+        color: #0f172a;
+      }
+      .tip {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .result {
+        background: #ecfeff;
+        border: 1px solid #a5f3fc;
+        color: #0f172a;
+        padding: 14px;
+        border-radius: 14px;
+        display: none;
+        font-weight: 700;
+        font-size: 1.05rem;
+      }
+      .result.ok {
+        display: block;
+      }
+      .meter {
+        height: 12px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid #cbd5e1;
+      }
+      .meter > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #10b981, #84cc16);
+        transition: width 0.25s ease;
+      }
+      .legend {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        color: #475569;
+        font-size: 0.9rem;
+      }
+      .badge {
+        background: #eef2ff;
+        color: #3730a3;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-weight: 700;
+        border: 1px solid #c7d2fe;
+      }
+      .footer {
+        padding: 12px 18px;
+        border-top: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 0.9rem;
+        background: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .kbd {
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", monospace;
+        font-size: 0.85em;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="header">
+        <div class="title">
+          <span class="emoji">✍️</span> Baby Handwriting – Trace Letters
+        </div>
+        <div class="controls">
+          <div class="mode-toggle" role="tablist" aria-label="Letter mode">
+            <button id="upperBtn" class="active" aria-pressed="true">
+              ABC
+            </button>
+            <button id="lowerBtn" aria-pressed="false">abc</button>
+          </div>
+          <button id="guideBtn" class="btn" title="Show tracing guide (G)">
+            Show Guide
+          </button>
+          <button id="clearBtn" class="btn" title="Clear drawing (C)">
+            Clear
+          </button>
+          <button id="nextBtn" class="btn primary" disabled title="Next (N)">
+            Next
+          </button>
+        </div>
+      </div>
+
+      <div class="board">
+        <div class="canvas-wrap" id="canvasWrap" aria-label="Tracing area">
+          <!-- Visible drawing layer -->
+          <canvas id="drawCanvas"></canvas>
+          <!-- Animated guide overlay (non-interactive) -->
+          <canvas
+            id="guideCanvas"
+            style="pointer-events: none; opacity: 1"
+          ></canvas>
+          <!-- Hidden canvases for mask & processing -->
+          <canvas id="maskCanvas"></canvas>
+          <canvas id="workCanvas"></canvas>
+        </div>
+
+        <aside class="panel">
+          <div class="progress" id="progressText">Letter 1 / 26 (ABC)</div>
+          <div class="legend">
+            <span class="badge">Trace the letter outline</span>
+            <span class="badge">Completion ≥ 58%</span>
+            <span class="badge">Use “Show Guide” if stuck</span>
+          </div>
+          <div class="meter"><i id="meterFill"></i></div>
+          <div class="result" id="resultBox">
+            Great job! <span id="wordOut"></span>
+          </div>
+          <div class="tip">
+            Tip: The orange dashed line will animate to show a tracing example.
+          </div>
+          <div class="tip">
+            Shortcuts: <span class="kbd">G</span> Guide,
+            <span class="kbd">C</span> Clear, <span class="kbd">N</span> Next
+          </div>
+        </aside>
+      </div>
+
+      <div class="footer">
+        <div>Made for little learners 💛 | Offline, no data needed</div>
+        <div>
+          Adjust difficulty in code: <span class="kbd">SUCCESS_THRESHOLD</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /**********************
+       * CONFIG & WORD LIST *
+       **********************/
+      const SUCCESS_THRESHOLD = 0.58; // ↑ harder, ↓ easier
+      const LINE_WIDTH = 24; // child pen thickness (visible & for overlap)
+      const MASK_STROKE = 28; // letter outline thickness (mask)
+      const GUIDE_STROKE = 18; // guide line thickness
+      const LETTER_MARGIN_RATIO = 0.12; // margin around text in canvas
+      const FONT_FALLBACK = `"Arial Rounded MT Bold", "Comic Sans MS", "Segoe UI", Arial, sans-serif`;
+
+      // Words & emojis (same list used for ABC & abc)
+      const LETTER_WORDS = {
+        A: { word: "Apple", emoji: "🍎" },
+        B: { word: "Ball", emoji: "🏀" },
+        C: { word: "Cat", emoji: "🐱" },
+        D: { word: "Dog", emoji: "🐶" },
+        E: { word: "Elephant", emoji: "🐘" },
+        F: { word: "Fish", emoji: "🐟" },
+        G: { word: "Grapes", emoji: "🍇" },
+        H: { word: "Hat", emoji: "🎩" },
+        I: { word: "Ice cream", emoji: "🍦" },
+        J: { word: "Juice", emoji: "🧃" },
+        K: { word: "Kite", emoji: "🪁" },
+        L: { word: "Lion", emoji: "🦁" },
+        M: { word: "Mango", emoji: "🥭" },
+        N: { word: "Nest", emoji: "🪺" },
+        O: { word: "Orange", emoji: "🍊" },
+        P: { word: "Parrot", emoji: "🦜" },
+        Q: { word: "Queen", emoji: "👑" },
+        R: { word: "Rabbit", emoji: "🐰" },
+        S: { word: "Sun", emoji: "☀️" },
+        T: { word: "Tiger", emoji: "🐯" },
+        U: { word: "Umbrella", emoji: "☔" },
+        V: { word: "Violin", emoji: "🎻" },
+        W: { word: "Watermelon", emoji: "🍉" },
+        X: { word: "X-ray", emoji: "🦴" },
+        Y: { word: "Yo-yo", emoji: "🪀" },
+        Z: { word: "Zebra", emoji: "🦓" },
+      };
+
+      const UPPER = Array.from({ length: 26 }, (_, i) =>
+        String.fromCharCode(65 + i),
+      );
+      const LOWER = Array.from({ length: 26 }, (_, i) =>
+        String.fromCharCode(97 + i),
+      );
+
+      /********************
+       * ELEMENT HANDLES  *
+       ********************/
+      const wrap = document.getElementById("canvasWrap");
+      const drawCanvas = document.getElementById("drawCanvas");
+      const guideCanvas = document.getElementById("guideCanvas");
+      const maskCanvas = document.getElementById("maskCanvas");
+      const workCanvas = document.getElementById("workCanvas");
+      const progressText = document.getElementById("progressText");
+      const meterFill = document.getElementById("meterFill");
+      const resultBox = document.getElementById("resultBox");
+      const wordOut = document.getElementById("wordOut");
+      const upperBtn = document.getElementById("upperBtn");
+      const lowerBtn = document.getElementById("lowerBtn");
+      const guideBtn = document.getElementById("guideBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const nextBtn = document.getElementById("nextBtn");
+
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      let mode = "upper"; // 'upper' | 'lower'
+      let index = 0; // 0..25 in current mode
+      let isDrawing = false;
+      let lastX = 0,
+        lastY = 0;
+
+      // 2D contexts
+      const drawCtx = drawCanvas.getContext("2d");
+      const guideCtx = guideCanvas.getContext("2d");
+      const maskCtx = maskCanvas.getContext("2d");
+      const workCtx = workCanvas.getContext("2d");
+
+      /*********************
+       * INITIALIZE CANVAS *
+       *********************/
+      function resizeAll() {
+        const rect = wrap.getBoundingClientRect();
+        const W = Math.max(320, Math.floor(rect.width));
+        const H = Math.max(320, Math.floor(rect.height));
+
+        for (const c of [drawCanvas, maskCanvas, workCanvas, guideCanvas]) {
+          c.width = Math.floor(W * dpr);
+          c.height = Math.floor(H * dpr);
+          c.style.width = W + "px";
+          c.style.height = H + "px";
+        }
+
+        // Redraw letter mask for current letter
+        renderMask();
+        // Clear drawings and guide (keep simple on resize)
+        clearDrawing();
+        clearGuide();
+      }
+
+      function currentLetter() {
+        const list = mode === "upper" ? UPPER : LOWER;
+        return list[index];
+      }
+
+      function computeLetterLayout(ctx, letter) {
+        const c = ctx.canvas;
+        const W = c.width,
+          H = c.height;
+        const margin = Math.floor(Math.min(W, H) * LETTER_MARGIN_RATIO);
+
+        // initial font size
+        let fontSize = Math.min(W, H) - margin * 2;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        ctx.font = `bold ${fontSize}px ${FONT_FALLBACK}`;
+        let metrics = ctx.measureText(letter);
+        let textW = metrics.width;
+        let textH =
+          (metrics.actualBoundingBoxAscent || fontSize * 0.8) +
+          (metrics.actualBoundingBoxDescent || fontSize * 0.2);
+
+        const maxW = W - margin * 2;
+        const maxH = H - margin * 2;
+        const scale = Math.min(maxW / textW, maxH / textH, 1);
+
+        fontSize = Math.floor(fontSize * scale);
+        ctx.font = `bold ${fontSize}px ${FONT_FALLBACK}`;
+
+        return { W, H, fontSize, cx: W / 2, cy: H / 2 };
+      }
+
+      function renderMask() {
+        const ctx = maskCtx;
+        const letter = currentLetter();
+        ctx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+        const { W, H, fontSize, cx, cy } = computeLetterLayout(ctx, letter);
+
+        ctx.strokeStyle = "rgba(148,163,184,0.9)"; // slate-400
+        ctx.lineWidth = MASK_STROKE * dpr;
+        ctx.strokeText(letter, cx, cy);
+
+        // faint fill helps visual cue but ignored by overlap via alpha threshold
+        ctx.fillStyle = "rgba(148,163,184,0.09)";
+        ctx.fillText(letter, cx, cy);
+      }
+
+      /*****************
+       * DRAWING LOGIC *
+       *****************/
+      function clearDrawing() {
+        drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+        showProgress(0);
+        resultBox.classList.remove("ok");
+        resultBox.textContent = "";
+        wordOut.textContent = "";
+        nextBtn.disabled = true;
+      }
+
+      function startDraw(x, y) {
+        isDrawing = true;
+        [lastX, lastY] = [x, y];
+        drawCtx.lineJoin = "round";
+        drawCtx.lineCap = "round";
+        drawCtx.strokeStyle = "#1f6feb"; // blue
+        drawCtx.lineWidth = LINE_WIDTH * dpr;
+        drawCtx.beginPath();
+        drawCtx.moveTo(lastX, lastY);
+      }
+
+      function moveDraw(x, y) {
+        if (!isDrawing) return;
+        drawCtx.lineTo(x, y);
+        drawCtx.stroke();
+        [lastX, lastY] = [x, y];
+      }
+
+      function endDraw() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        checkProgressDebounced(); // compute overlap after each stroke
+      }
+
+      function toCanvasCoords(evt, canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (evt.clientX - rect.left) * dpr;
+        const y = (evt.clientY - rect.top) * dpr;
+        return [x, y];
+      }
+
+      // Pointer events
+      drawCanvas.addEventListener("pointerdown", (e) => {
+        drawCanvas.setPointerCapture(e.pointerId);
+        const [x, y] = toCanvasCoords(e, drawCanvas);
+        startDraw(x, y);
+      });
+      drawCanvas.addEventListener("pointermove", (e) => {
+        if (!isDrawing) return;
+        const [x, y] = toCanvasCoords(e, drawCanvas);
+        moveDraw(x, y);
+      });
+      drawCanvas.addEventListener("pointerup", endDraw);
+      drawCanvas.addEventListener("pointercancel", endDraw);
+      drawCanvas.addEventListener("pointerleave", endDraw);
+
+      /****************************
+       * OVERLAP / COMPLETION LOG *
+       ****************************/
+      let progressTimer = null;
+      function checkProgressDebounced() {
+        if (progressTimer) cancelAnimationFrame(progressTimer);
+        progressTimer = requestAnimationFrame(checkProgress);
+      }
+
+      function checkProgress() {
+        const W = workCanvas.width;
+        const H = workCanvas.height;
+
+        workCtx.clearRect(0, 0, W, H);
+        // Copy draw strokes to work canvas
+        workCtx.globalCompositeOperation = "source-over";
+        workCtx.drawImage(drawCanvas, 0, 0);
+
+        // Count overlap with mask strokes:
+        const maskData = maskCtx.getImageData(0, 0, W, H).data;
+        const drawData = workCtx.getImageData(0, 0, W, H).data;
+
+        let maskCount = 0;
+        let overlap = 0;
+
+        const ALPHA_THRESHOLD = 80;
+
+        for (let i = 0; i < maskData.length; i += 4) {
+          const mA = maskData[i + 3];
+          if (mA > ALPHA_THRESHOLD) {
+            maskCount++;
+            if (drawData[i + 3] > 0) overlap++;
+          }
+        }
+
+        const ratio = maskCount > 100 ? overlap / maskCount : 0; // avoid divide-by-zero
+        showProgress(ratio);
+
+        if (ratio >= SUCCESS_THRESHOLD) {
+          onSuccess();
+        }
+      }
+
+      function showProgress(ratio) {
+        const pct = Math.round(ratio * 100);
+        meterFill.style.width = Math.min(100, Math.max(0, pct)) + "%";
+      }
+
+      function onSuccess() {
+        const L = currentLetter();
+        const key = L.toUpperCase();
+        const info = LETTER_WORDS[key] || { word: "", emoji: "" };
+        resultBox.classList.add("ok");
+        resultBox.innerHTML = `Great job! <span id="wordOut">${key} for ${info.word} ${info.emoji}</span>`;
+        nextBtn.disabled = false;
+      }
+
+      /***********************
+       * GUIDE (DUMMY PATTERN)
+       ***********************/
+      let guideAnimId = null;
+      let guideEndTime = 0;
+
+      function clearGuide() {
+        if (guideAnimId) cancelAnimationFrame(guideAnimId);
+        guideAnimId = null;
+        guideCtx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+      }
+
+      // Draws the same letter outline as a dashed, animated stroke (dummy pattern)
+      function showGuide() {
+        clearGuide();
+        const ctx = guideCtx;
+        const letter = currentLetter();
+        const { fontSize, cx, cy } = computeLetterLayout(ctx, letter);
+
+        ctx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+        ctx.font = `bold ${fontSize}px ${FONT_FALLBACK}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        const dashLen = 34 * dpr;
+        const gapLen = 22 * dpr;
+        let dashOffset = 0;
+
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.95)"; // --accent (orange)
+        ctx.lineWidth = GUIDE_STROKE * dpr;
+        ctx.setLineDash([dashLen, gapLen]);
+
+        const DURATION_MS = 3000; // run ~3 seconds
+        const start = performance.now();
+        guideEndTime = start + DURATION_MS;
+
+        function tick(now) {
+          // Stop after duration or if letter changes in between
+          if (now >= guideEndTime) {
+            clearGuide();
+            return;
+          }
+          ctx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+
+          // Animate dash offset to create motion along the path
+          dashOffset = ((now - start) / 8) % (dashLen + gapLen);
+          ctx.lineDashOffset = -dashOffset;
+
+          // Soft halo for visibility
+          ctx.shadowColor = "rgba(245,158,11,0.6)";
+          ctx.shadowBlur = 12 * dpr;
+
+          ctx.strokeText(letter, cx, cy);
+
+          // Subtle arrow hint (optional): little dot that moves across
+          // We'll sample along a simple circular path around center for cuteness
+          const a = (now - start) / 400; // angular speed
+          const radius = Math.min(guideCanvas.width, guideCanvas.height) * 0.22;
+          const px = cx + radius * Math.cos(a);
+          const py = cy + radius * Math.sin(a);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "rgba(245,158,11,0.85)";
+          ctx.beginPath();
+          ctx.arc(px, py, 6 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+
+          guideAnimId = requestAnimationFrame(tick);
+        }
+        guideAnimId = requestAnimationFrame(tick);
+      }
+
+      /******************
+       * APP NAVIGATION *
+       ******************/
+      function updateProgressText() {
+        const total = 26;
+        const modeLabel = mode === "upper" ? "ABC" : "abc";
+        progressText.textContent = `Letter ${index + 1} / 26 (${modeLabel})`;
+      }
+
+      function goNext() {
+        const total = 26;
+        if (index < total - 1) {
+          index++;
+        } else {
+          // Loop back
+          index = 0;
+        }
+        renderMask();
+        clearDrawing();
+        clearGuide();
+        updateProgressText();
+      }
+
+      function setMode(newMode) {
+        if (mode === newMode) return;
+        mode = newMode;
+        index = 0;
+        upperBtn.classList.toggle("active", mode === "upper");
+        lowerBtn.classList.toggle("active", mode === "lower");
+        upperBtn.setAttribute(
+          "aria-pressed",
+          mode === "upper" ? "true" : "false",
+        );
+        lowerBtn.setAttribute(
+          "aria-pressed",
+          mode === "lower" ? "true" : "false",
+        );
+        renderMask();
+        clearDrawing();
+        clearGuide();
+        updateProgressText();
+      }
+
+      /**************
+       * UI HOOK-UP *
+       **************/
+      window.addEventListener("resize", () => {
+        if (window.__rsz) cancelAnimationFrame(window.__rsz);
+        window.__rsz = requestAnimationFrame(resizeAll);
+      });
+
+      guideBtn.addEventListener("click", showGuide);
+      clearBtn.addEventListener("click", () => {
+        clearDrawing();
+        clearGuide();
+      });
+      nextBtn.addEventListener("click", goNext);
+      upperBtn.addEventListener("click", () => setMode("upper"));
+      lowerBtn.addEventListener("click", () => setMode("lower"));
+
+      // Keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "g" || e.key === "G") {
+          showGuide();
+        }
+        if (e.key === "c" || e.key === "C") {
+          clearDrawing();
+          clearGuide();
+        }
+        if (e.key === "n" || e.key === "N") {
+          if (!nextBtn.disabled) goNext();
+        }
+      });
+
+      // Kickoff
+      resizeAll();
+      updateProgressText();
+    </script>
+  </body>
+</html>
